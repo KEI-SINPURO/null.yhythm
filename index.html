@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>音声リズムゲーム 強化版</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px}
+body{background:#07070f;color:#c8c8d8;font-family:system-ui,-apple-system,'Hiragino Kaku Gothic Pro',sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;overflow:hidden}
+#bg-canvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+#app{position:relative;z-index:1;width:100%;max-width:560px;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 18px}
+.screen{width:100%;display:none;flex-direction:column;align-items:center;gap:12px}
+.screen.active{display:flex;animation:fadeUp .28s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+#s-playing{position:fixed;inset:0;z-index:100;background:transparent;gap:0}
+.t-title{font-size:26px;font-weight:700;color:#f0f0ff;text-align:center;letter-spacing:-.02em}
+.t-sec{font-size:18px;font-weight:600;color:#d8d8ec;text-align:center}
+.t-sub{font-size:13px;color:#484860;text-align:center;line-height:1.7}
+.btn{display:block;width:100%;max-width:340px;padding:14px 24px;font-size:15px;font-weight:600;border-radius:12px;border:1.5px solid #1c1c30;background:#0d0d1c;color:#a0a0c0;cursor:pointer;transition:all .14s;letter-spacing:.02em;text-align:center}
+.btn:hover{background:#10101f;border-color:#282844;color:#c0c0e0}
+.btn:active{transform:scale(.98)}
+.btn.grn{border-color:#184520;background:#0b1a0c;color:#22c55e}.btn.grn:hover{background:#0e200f;border-color:#236028}
+.btn.blu{border-color:#1a204a;background:#0a0d22;color:#7090ff}.btn.blu:hover{border-color:#28307a;background:#0c1028}
+.btn.sky{border-color:#0a3060;background:#050e22;color:#38bdf8}.btn.sky:hover{border-color:#1050a0;background:#071428}
+.btn.sm{max-width:160px;padding:9px 16px;font-size:13px}
+.div{height:1px;width:100%;background:#111124;margin:4px 0}
+.card{width:100%;padding:18px 20px;background:#0a0a18;border:1.5px solid #14142a;border-radius:14px}
+.stg-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;border:1.5px solid #14142a;background:#0a0a18;cursor:pointer;transition:all .18s;width:100%;text-align:left}
+.stg-row:hover{background:#0d0d20;border-color:#1e1e38}
+.stg-badge{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;color:#fff;flex-shrink:0;transition:transform 65ms ease-out,opacity 65ms ease-out,box-shadow 65ms ease-out}
+.dg{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;width:100%}
+.dg.tri{grid-template-columns:repeat(3,1fr)}
+.dc{padding:14px 8px;border-radius:10px;border:1.5px solid #14142a;background:#0a0a18;cursor:pointer;text-align:center;transition:all .18s}
+.dc:hover{background:#0d0d20;border-color:#1e1e38}
+.cd-num{font-size:88px;font-weight:800;color:#fff;text-align:center;min-height:110px;line-height:1;padding:8px 0;letter-spacing:-.04em}
+/* ── Playing HUD ── */
+.play-hud{position:absolute;top:0;left:0;right:0;padding:16px 22px;display:flex;justify-content:space-between;align-items:flex-start;z-index:10}
+.hud-lbl{font-size:10px;color:#222236;text-transform:uppercase;letter-spacing:.08em}
+.hud-val{font-size:30px;font-weight:700;color:#fff;line-height:1.1;transition:color .3s}
+.hud-r{text-align:right}.hud-r .hud-val{font-size:20px;color:#8888a8}
+.hud-info{position:absolute;top:60px;left:0;right:0;text-align:center;font-size:11px;color:#1c1c30;letter-spacing:.06em;text-transform:uppercase}
+/* ── Beat Ring ── */
+.beat-ring{width:210px;height:210px;border-radius:50%;border:2.5px solid #141430;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;transition:transform 70ms ease-out,border-color 80ms,box-shadow 80ms;position:relative}
+.beat-ring.on-beat{transform:scale(1.07);border-color:#2424aa;box-shadow:0 0 32px #2424aa44}
+.beat-ring.h-l{border-color:#22c55e;box-shadow:0 0 40px #22c55e66}
+.beat-ring.h-r{border-color:#60a5fa;box-shadow:0 0 40px #60a5fa66}
+.beat-ring.h-s{border-color:#c084fc;box-shadow:0 0 40px #c084fc66}
+.beat-ring.h-miss{border-color:#ef4444;transform:scale(.95);box-shadow:0 0 20px #ef444444}
+.nt-lbl{font-size:11px;color:#282844;text-transform:uppercase;letter-spacing:.08em}
+.nt-val{font-size:34px;font-weight:800;letter-spacing:.04em;color:#2a2a44;text-shadow:none;transition:color .1s,text-shadow .1s}
+.nt-val.l{color:#22c55e;text-shadow:0 0 20px #22c55e88}
+.nt-val.r{color:#60a5fa;text-shadow:0 0 20px #60a5fa88}
+.nt-val.s{color:#c084fc;text-shadow:0 0 20px #c084fc88}
+/* ── Note Queue ── */
+.note-queue{display:flex;align-items:center;gap:10px;padding:10px 16px;min-height:44px;justify-content:center}
+.nq-item{display:flex;flex-direction:column;align-items:center;gap:2px;transition:all .15s}
+.nq-sym{font-weight:800;line-height:1;transition:all .15s}
+.nq-dot{width:3px;height:3px;border-radius:50%;background:currentColor}
+/* ── Judge ── */
+.judge{font-size:24px;font-weight:800;letter-spacing:.1em;min-height:36px;text-align:center;margin-top:10px}
+.judge.pop{animation:jpop .35s ease-out}
+@keyframes jpop{0%{transform:scale(1.3)}100%{transform:scale(1)}}
+/* ── Streak ── */
+.streak-ind{position:absolute;top:72px;left:50%;transform:translateX(-50%);font-size:13px;color:#fbbf24;font-weight:700;letter-spacing:.06em;min-height:20px;white-space:nowrap;text-shadow:0 0 14px #fbbf2488}
+.streak-on{animation:streakFlicker .4s ease-in-out infinite alternate}
+@keyframes streakFlicker{from{opacity:.8;transform:translateX(-50%) scale(.97)}to{opacity:1;transform:translateX(-50%) scale(1.04)}}
+/* ── Progress ── */
+.prg{position:absolute;bottom:0;left:0;right:0;height:3px;background:#0d0d20}
+.prg-fill{height:100%;transition:width .25s linear}
+/* ── Result ── */
+.rank-big{font-size:88px;font-weight:800;text-align:center;line-height:1;animation:rankReveal .5s cubic-bezier(.34,1.56,.64,1)}
+@keyframes rankReveal{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:scale(1)}}
+.res-row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #101022;font-size:14px}
+.res-row:last-child{border-bottom:none}
+.res-l{color:#444460}.res-v{font-weight:600;color:#d0d0e8}
+.new-rec{padding:10px 24px;background:#100e00;border:2px solid #fbbf24;border-radius:12px;color:#fbbf24;font-size:15px;font-weight:700;text-align:center;animation:newRecPop .5s cubic-bezier(.34,1.56,.64,1)}
+@keyframes newRecPop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+.hs-chip{display:inline-block;padding:2px 7px;border-radius:6px;font-size:10px;font-weight:600;background:#1a1400;border:1px solid #fbbf2444;color:#fbbf24;margin-left:6px}
+/* ── Tutorial ── */
+.tut-icon{font-size:52px;text-align:center;line-height:1.25}
+.tut-txt{font-size:15px;line-height:1.9;color:#a0a0c0;text-align:center;white-space:pre-line}
+.tut-hint{width:100%;padding:12px 18px;border-radius:10px;background:#090916;border:1.5px solid #161626;font-size:13px;color:#505070;text-align:center}
+.tut-dots{display:flex;gap:5px;justify-content:center;flex-wrap:wrap}
+.tut-dot{width:7px;height:7px;border-radius:50%;background:#181830;transition:background .28s}
+.tut-dot.on{background:#4040cc}
+.prac-bar{display:flex;gap:8px;justify-content:center;padding:4px}
+.prac-dot{width:18px;height:18px;border-radius:50%;border:2px solid #1c1c30;transition:all .25s}
+.prac-dot.done{background:#22c55e;border-color:#22c55e;box-shadow:0 0 8px #22c55e66}
+.btn-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+/* ── Key guide ── */
+.key-guide{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;font-size:11px;color:#303048;padding:4px}
+.kg{display:flex;align-items:center;gap:5px}
+.kk{padding:2px 8px;border:1px solid #202032;border-radius:4px;font-family:monospace;font-size:11px;color:#444460;background:#0c0c18}
+/* ── Voice chip ── */
+#vchip{position:fixed;bottom:10px;right:12px;font-size:10px;color:#1a1a28;letter-spacing:.05em;z-index:99999;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+<div id="app">
+
+<!-- ■ INIT -->
+<div id="s-init" class="screen active">
+  <div style="font-size:52px;text-align:center">🎵</div>
+  <div class="t-title">音声リズムゲーム</div>
+  <div class="t-sub">音声ガイドだけで楽しめるリズムゲーム<br>マウス・タッチ・キーボード対応</div>
+  <div class="div"></div>
+  <button class="btn blu" id="btn-start">▶&nbsp;&nbsp;スタート</button>
+  <div class="t-sub" style="font-size:11px">クリックして音声を有効化してください</div>
+</div>
+
+<!-- ■ MENU -->
+<div id="s-menu" class="screen">
+  <div style="font-size:44px;text-align:center">🎵</div>
+  <div class="t-title">音声リズムゲーム</div>
+  <div class="div"></div>
+  <button class="btn grn" id="btn-play">🎮&nbsp;&nbsp;ゲームを始める</button>
+  <button class="btn"     id="btn-tut" >📖&nbsp;&nbsp;チュートリアル</button>
+  <div class="key-guide">
+    <div class="kg"><span class="kk">Z</span><span>左</span></div>
+    <div class="kg"><span class="kk">X</span><span>右</span></div>
+    <div class="kg"><span class="kk">C</span><span>スライド</span></div>
+  </div>
+</div>
+
+<!-- ■ TUTORIAL -->
+<div id="s-tutorial" class="screen">
+  <div class="tut-dots" id="tut-dots"></div>
+  <div class="t-sub"    id="tut-sub"></div>
+  <div class="tut-icon" id="tut-icon"></div>
+  <div class="tut-txt"  id="tut-txt"></div>
+  <div class="prac-bar" id="prac-bar" style="display:none"></div>
+  <div class="tut-hint" id="tut-hint" style="display:none"></div>
+  <div class="btn-row" style="margin-top:8px">
+    <button class="btn sm" id="btn-tut-skip">次へスキップ</button>
+    <button class="btn sm" id="btn-tut-menu">メニューへ</button>
+  </div>
+</div>
+
+<!-- ■ STAGE SELECT -->
+<div id="s-stage" class="screen">
+  <div class="t-sec">ステージ選択</div>
+  <div class="t-sub">クリックすると音声で説明します</div>
+  <div id="stage-list" style="width:100%;display:flex;flex-direction:column;gap:7px"></div>
+  <button class="btn" id="btn-stage-back" style="margin-top:4px">← メニューへ戻る</button>
+</div>
+
+<!-- ■ DIFF SELECT -->
+<div id="s-diff" class="screen">
+  <div class="t-sec" id="diff-nm"></div>
+  <div class="t-sub" id="diff-desc"></div>
+  <div class="div"></div>
+  <div class="t-sub" style="font-size:12px">難易度を選んでください</div>
+  <div class="dg" id="diff-grid"></div>
+  <div class="dg tri" id="diff-grid2" style="margin-top:8px"></div>
+  <button class="btn" id="btn-diff-back" style="margin-top:4px">← ステージ選択へ戻る</button>
+</div>
+
+<!-- ■ COUNTDOWN -->
+<div id="s-countdown" class="screen">
+  <div class="t-sec" id="cd-name"></div>
+  <div class="t-sub" id="cd-diff"></div>
+  <div class="cd-num" id="cd-num">3</div>
+  <div class="t-sub">準備してください</div>
+</div>
+
+<!-- ■ PLAYING -->
+<div id="s-playing" class="screen">
+  <div class="play-hud">
+    <div>
+      <div class="hud-lbl">COMBO</div>
+      <div class="hud-val" id="p-combo">0</div>
+    </div>
+    <div class="hud-r">
+      <div class="hud-lbl">SCORE</div>
+      <div class="hud-val" id="p-score">0</div>
+    </div>
+  </div>
+  <div class="hud-info" id="p-info"></div>
+  <div class="streak-ind" id="streak-ind"></div>
+  <div class="beat-ring" id="beat-ring">
+    <div class="nt-lbl" id="nt-lbl">READY</div>
+    <div class="nt-val" id="nt-val">—</div>
+  </div>
+  <div class="note-queue" id="note-queue"></div>
+  <div class="judge" id="p-judge"></div>
+  <div class="prg"><div class="prg-fill" id="p-prog" style="width:0%"></div></div>
+</div>
+
+<!-- ■ RESULT -->
+<div id="s-result" class="screen">
+  <div class="rank-big" id="r-rank"></div>
+  <div id="new-rec-wrap"></div>
+  <div class="t-sec"    id="r-stg-nm"></div>
+  <div class="card">
+    <div class="res-row"><span class="res-l">スコア</span>    <span class="res-v" id="r-score"></span></div>
+    <div class="res-row"><span class="res-l">精度</span>      <span class="res-v" id="r-acc"></span></div>
+    <div class="res-row"><span class="res-l">最大コンボ</span><span class="res-v" id="r-maxc"></span></div>
+    <div class="res-row"><span class="res-l">PERFECT</span>   <span class="res-v" id="r-perf" style="color:#fbbf24"></span></div>
+    <div class="res-row"><span class="res-l">GOOD</span>      <span class="res-v" id="r-good" style="color:#4ade80"></span></div>
+    <div class="res-row"><span class="res-l">OK</span>        <span class="res-v" id="r-ok"   style="color:#60a5fa"></span></div>
+    <div class="res-row"><span class="res-l">MISS</span>      <span class="res-v" id="r-miss" style="color:#f87171"></span></div>
+    <div class="res-row" id="r-prev-row" style="display:none"><span class="res-l">前回ベスト</span><span class="res-v" id="r-prev" style="color:#a0a0c0"></span></div>
+  </div>
+  <button class="btn grn" id="btn-retry">🔄&nbsp;&nbsp;もう一度</button>
+  <button class="btn"     id="btn-res-menu">← メニューへ戻る</button>
+</div>
+
+</div>
+<div id="vchip">音声オフ</div>
+
+<script>
+'use strict';
+
+// ══════════════════════════════════════════════════════════════
+// ① 定数
+// ══════════════════════════════════════════════════════════════
+const NOTE = { L:'left', R:'right', S:'slide' };
+
+const DIFFS = [
+  {id:'easy',    label:'かんたん',   stars:'★☆☆', scale:1.4, bonus:1.0, color:'#22c55e'},
+  {id:'normal',  label:'ふつう',     stars:'★★☆', scale:1.0, bonus:1.5, color:'#f59e0b'},
+  {id:'hard',    label:'むずかしい', stars:'★★★', scale:0.7, bonus:2.0, color:'#ef4444'},
+  {id:'practice',label:'練習モード', stars:'',     scale:1.6, bonus:0.3, color:'#38bdf8', practice:true},
+];
+
+const JUDGES = [
+  {id:'perfect',label:'PERFECT!',ms:75,      pts:100,color:'#fbbf24'},
+  {id:'good',   label:'GOOD',    ms:150,     pts:70, color:'#4ade80'},
+  {id:'ok',     label:'OK',      ms:220,     pts:40, color:'#60a5fa'},
+  {id:'miss',   label:'MISS',    ms:Infinity,pts:0,  color:'#f87171'},
+];
+
+const RANKS=[
+  {id:'S',min:95,color:'#fbbf24'},{id:'A',min:85,color:'#4ade80'},
+  {id:'B',min:70,color:'#60a5fa'},{id:'C',min:50,color:'#f59e0b'},
+  {id:'D',min:0, color:'#f87171'},
+];
+
+const COMBO_MILESTONES={10:'10コンボ！',20:'20コンボ！',30:'すごい！30コンボ！',50:'50コンボ！完璧！',100:'100コンボ！信じられない！！',150:'神業！150コンボ！！'};
+
+// ══════════════════════════════════════════════════════════════
+// ② ノートビルダー
+// ══════════════════════════════════════════════════════════════
+const nb=(b,t,d=0)=>({b,t,d});
+
+function build(arr,bpm,lead=4){
+  const ms=60000/bpm,off=lead*ms;
+  return arr.map(({b,t,d},i)=>({id:`n${i}`,time:Math.round(b*ms+off),type:t,dur:Math.round(d*ms)})).sort((a,b)=>a.time-b.time);
+}
+function scaleNotes(notes,factor){
+  return notes.map((n,i)=>({...n,id:`p${i}`,time:Math.round(n.time*factor),dur:Math.round(n.dur*factor)}));
+}
+
+// ══════════════════════════════════════════════════════════════
+// ③ ステージデータ（5ステージ × 4難易度）
+// ══════════════════════════════════════════════════════════════
+const STAGES=[
+  {id:1,name:'はじめの一歩',desc:'クリックの基本を練習しよう',bpm:80,accent:'#22c55e',
+   voice:'ステージ1、はじめの一歩です。左クリックと右クリックを練習しましょう。',
+   notes:{
+    easy:  build([nb(0,NOTE.L),nb(2,NOTE.L),nb(4,NOTE.R),nb(6,NOTE.R),nb(8,NOTE.L),nb(10,NOTE.L),nb(12,NOTE.R),nb(14,NOTE.R),nb(16,NOTE.L),nb(18,NOTE.R),nb(20,NOTE.L),nb(22,NOTE.R),nb(24,NOTE.L),nb(26,NOTE.R),nb(28,NOTE.L),nb(30,NOTE.R)],80),
+    normal:build([nb(0,NOTE.L),nb(1,NOTE.R),nb(2,NOTE.L),nb(4,NOTE.R),nb(5,NOTE.L),nb(6,NOTE.R),nb(8,NOTE.S,1),nb(10,NOTE.L),nb(11,NOTE.R),nb(12,NOTE.L),nb(14,NOTE.R),nb(15,NOTE.L),nb(16,NOTE.S,2),nb(20,NOTE.L),nb(21,NOTE.R),nb(22,NOTE.L),nb(23,NOTE.R),nb(24,NOTE.S,1),nb(26,NOTE.L),nb(28,NOTE.R)],80),
+    hard:  build([nb(0,NOTE.L),nb(.5,NOTE.R),nb(1,NOTE.L),nb(2,NOTE.S,.5),nb(3,NOTE.R),nb(3.5,NOTE.L),nb(4,NOTE.R),nb(5,NOTE.S,.5),nb(6,NOTE.L),nb(6.5,NOTE.R),nb(7,NOTE.L),nb(7.5,NOTE.R),nb(8,NOTE.S,1),nb(10,NOTE.L),nb(10.5,NOTE.R),nb(11,NOTE.L),nb(11.5,NOTE.R),nb(12,NOTE.L),nb(12.5,NOTE.R),nb(13,NOTE.S,.5),nb(14,NOTE.L),nb(14.5,NOTE.R),nb(15,NOTE.L),nb(15.5,NOTE.R)],80),
+   }},
+  {id:2,name:'リズム探検',desc:'スライドを使いこなそう',bpm:95,accent:'#a78bfa',
+   voice:'ステージ2、リズム探検です。スライドのリズムに乗りましょう。',
+   notes:{
+    easy:  build([nb(0,NOTE.L),nb(2,NOTE.R),nb(4,NOTE.S,2),nb(8,NOTE.L),nb(10,NOTE.R),nb(12,NOTE.S,2),nb(16,NOTE.L),nb(18,NOTE.R),nb(20,NOTE.L),nb(22,NOTE.R),nb(24,NOTE.S,4)],95),
+    normal:build([nb(0,NOTE.L),nb(1,NOTE.R),nb(2,NOTE.S,1),nb(4,NOTE.R),nb(5,NOTE.L),nb(6,NOTE.S,1),nb(8,NOTE.L),nb(9,NOTE.R),nb(10,NOTE.L),nb(11,NOTE.R),nb(12,NOTE.S,2),nb(16,NOTE.L),nb(17,NOTE.R),nb(18,NOTE.S,1),nb(20,NOTE.R),nb(21,NOTE.L),nb(22,NOTE.R),nb(24,NOTE.S,2)],95),
+    hard:  build([nb(0,NOTE.L),nb(.5,NOTE.S,.5),nb(1,NOTE.R),nb(1.5,NOTE.L),nb(2,NOTE.S,.5),nb(3,NOTE.R),nb(3.5,NOTE.L),nb(4,NOTE.S,.5),nb(5,NOTE.L),nb(5.5,NOTE.R),nb(6,NOTE.S,1),nb(8,NOTE.L),nb(8.5,NOTE.R),nb(9,NOTE.L),nb(9.5,NOTE.S,.5),nb(10,NOTE.R),nb(10.5,NOTE.L),nb(11,NOTE.R),nb(11.5,NOTE.S,.5),nb(12,NOTE.L),nb(12.5,NOTE.R),nb(13,NOTE.L),nb(13.5,NOTE.R),nb(14,NOTE.S,1)],95),
+   }},
+  {id:3,name:'ジャングルビート',desc:'野生のリズムを感じろ！',bpm:115,accent:'#fb923c',
+   voice:'ステージ3、ジャングルビートです！テンポが上がります。リズムを感じましょう。',
+   notes:{
+    easy:  build([nb(0,NOTE.L),nb(2,NOTE.R),nb(4,NOTE.L),nb(6,NOTE.R),nb(7,NOTE.L),nb(8,NOTE.S,1),nb(10,NOTE.R),nb(12,NOTE.L),nb(14,NOTE.R),nb(15,NOTE.L),nb(16,NOTE.S,1),nb(18,NOTE.R),nb(20,NOTE.L),nb(21,NOTE.R),nb(22,NOTE.L),nb(24,NOTE.S,2)],115),
+    normal:build([nb(0,NOTE.L),nb(1,NOTE.R),nb(2,NOTE.L),nb(3,NOTE.S,.5),nb(4,NOTE.R),nb(5,NOTE.L),nb(6,NOTE.R),nb(7,NOTE.L),nb(8,NOTE.S,1),nb(10,NOTE.R),nb(11,NOTE.L),nb(12,NOTE.R),nb(13,NOTE.S,.5),nb(14,NOTE.L),nb(15,NOTE.R),nb(16,NOTE.L),nb(17,NOTE.R),nb(18,NOTE.S,1),nb(20,NOTE.L),nb(21,NOTE.R),nb(22,NOTE.L),nb(23,NOTE.R),nb(24,NOTE.S,2)],115),
+    hard:  build([nb(0,NOTE.L),nb(.5,NOTE.R),nb(1,NOTE.S,.25),nb(1.5,NOTE.L),nb(2,NOTE.R),nb(2.5,NOTE.L),nb(3,NOTE.S,.5),nb(4,NOTE.R),nb(4.5,NOTE.L),nb(5,NOTE.R),nb(5.5,NOTE.L),nb(6,NOTE.S,.5),nb(7,NOTE.R),nb(7.5,NOTE.L),nb(8,NOTE.R),nb(8.5,NOTE.S,.25),nb(9,NOTE.L),nb(9.5,NOTE.R),nb(10,NOTE.L),nb(10.5,NOTE.R),nb(11,NOTE.S,.5),nb(12,NOTE.L),nb(12.5,NOTE.R),nb(13,NOTE.L),nb(13.5,NOTE.R),nb(14,NOTE.L),nb(14.5,NOTE.R),nb(15,NOTE.S,.5)],115),
+   }},
+  {id:4,name:'夜の街',desc:'クールなビートで踊り続けろ',bpm:130,accent:'#22d3ee',
+   voice:'ステージ4、夜の街です。クールにいきましょう。テンポに注意してください。',
+   notes:{
+    easy:  build([nb(0,NOTE.L),nb(2,NOTE.R),nb(4,NOTE.S,2),nb(7,NOTE.L),nb(8,NOTE.R),nb(10,NOTE.L),nb(12,NOTE.S,2),nb(14,NOTE.R),nb(16,NOTE.L),nb(17,NOTE.R),nb(18,NOTE.L),nb(19,NOTE.R),nb(20,NOTE.S,3),nb(24,NOTE.L),nb(26,NOTE.R),nb(28,NOTE.L)],130),
+    normal:build([nb(0,NOTE.L),nb(.5,NOTE.R),nb(1,NOTE.L),nb(2,NOTE.S,1),nb(4,NOTE.R),nb(4.5,NOTE.L),nb(5,NOTE.R),nb(6,NOTE.S,1),nb(8,NOTE.L),nb(9,NOTE.R),nb(10,NOTE.L),nb(11,NOTE.R),nb(12,NOTE.S,2),nb(16,NOTE.L),nb(16.5,NOTE.R),nb(17,NOTE.L),nb(18,NOTE.S,1),nb(20,NOTE.R),nb(21,NOTE.L),nb(22,NOTE.R),nb(23,NOTE.L),nb(24,NOTE.S,2)],130),
+    hard:  build([nb(0,NOTE.L),nb(.25,NOTE.R),nb(.5,NOTE.L),nb(.75,NOTE.S,.25),nb(1,NOTE.R),nb(1.5,NOTE.L),nb(2,NOTE.R),nb(2.5,NOTE.S,.25),nb(3,NOTE.L),nb(3.5,NOTE.R),nb(4,NOTE.L),nb(4.25,NOTE.R),nb(4.5,NOTE.S,.5),nb(5,NOTE.L),nb(5.5,NOTE.R),nb(6,NOTE.L),nb(6.5,NOTE.R),nb(7,NOTE.S,.5),nb(8,NOTE.L),nb(8.25,NOTE.R),nb(8.5,NOTE.L),nb(8.75,NOTE.R),nb(9,NOTE.S,.25),nb(9.5,NOTE.L),nb(10,NOTE.R),nb(10.5,NOTE.L),nb(11,NOTE.R),nb(11.5,NOTE.S,.5),nb(12,NOTE.L),nb(12.5,NOTE.R),nb(13,NOTE.L),nb(13.5,NOTE.R),nb(14,NOTE.S,.5),nb(15,NOTE.L),nb(15.5,NOTE.R)],130),
+   }},
+  {id:5,name:'嵐の中へ',desc:'最速のリズムに挑め！',bpm:150,accent:'#f43f5e',
+   voice:'ステージ5、嵐の中へ！最終ステージです。全力で挑みましょう！',
+   notes:{
+    easy:  build([nb(0,NOTE.L),nb(2,NOTE.R),nb(3,NOTE.L),nb(4,NOTE.S,1),nb(6,NOTE.R),nb(8,NOTE.L),nb(9,NOTE.R),nb(10,NOTE.S,2),nb(14,NOTE.L),nb(15,NOTE.R),nb(16,NOTE.L),nb(17,NOTE.S,1),nb(19,NOTE.R),nb(20,NOTE.L),nb(22,NOTE.R),nb(24,NOTE.S,2)],150),
+    normal:build([nb(0,NOTE.L),nb(1,NOTE.R),nb(2,NOTE.S,.5),nb(3,NOTE.L),nb(4,NOTE.R),nb(5,NOTE.L),nb(6,NOTE.S,1),nb(8,NOTE.R),nb(8.5,NOTE.L),nb(9,NOTE.R),nb(9.5,NOTE.L),nb(10,NOTE.S,.5),nb(11,NOTE.R),nb(12,NOTE.L),nb(13,NOTE.R),nb(14,NOTE.S,1),nb(16,NOTE.L),nb(16.5,NOTE.R),nb(17,NOTE.L),nb(17.5,NOTE.R),nb(18,NOTE.S,.5),nb(19,NOTE.L),nb(20,NOTE.R),nb(21,NOTE.L),nb(22,NOTE.R),nb(23,NOTE.S,1)],150),
+    hard:  build([nb(0,NOTE.L),nb(.25,NOTE.R),nb(.5,NOTE.L),nb(.75,NOTE.R),nb(1,NOTE.S,.25),nb(1.5,NOTE.L),nb(1.75,NOTE.R),nb(2,NOTE.L),nb(2.25,NOTE.R),nb(2.5,NOTE.S,.25),nb(3,NOTE.L),nb(3.25,NOTE.R),nb(3.5,NOTE.L),nb(3.75,NOTE.R),nb(4,NOTE.S,.5),nb(5,NOTE.L),nb(5.25,NOTE.R),nb(5.5,NOTE.L),nb(5.75,NOTE.R),nb(6,NOTE.S,.25),nb(6.5,NOTE.L),nb(6.75,NOTE.R),nb(7,NOTE.L),nb(7.25,NOTE.R),nb(7.5,NOTE.S,.5),nb(8,NOTE.L),nb(8.25,NOTE.R),nb(8.5,NOTE.L),nb(8.75,NOTE.R),nb(9,NOTE.L),nb(9.25,NOTE.R),nb(9.5,NOTE.S,.25),nb(10,NOTE.L),nb(10.25,NOTE.R),nb(10.5,NOTE.L),nb(10.75,NOTE.R)],150),
+   }},
+];
+
+// ══════════════════════════════════════════════════════════════
+// ④ AudioEngine
+// ══════════════════════════════════════════════════════════════
+class AudioEngine{
+  constructor(){this.ctx=null;this.master=null;this.synth=window.speechSynthesis;this.jaVoice=null;this.ready=false;}
+  async init(){
+    this.ctx=new(window.AudioContext||window.webkitAudioContext)();
+    this.master=this.ctx.createGain();this.master.gain.value=0.65;this.master.connect(this.ctx.destination);
+    if(this.ctx.state==='suspended')await this.ctx.resume();
+    await new Promise(r=>{
+      const v=this.synth.getVoices();
+      if(v.length>0){this.jaVoice=v.find(x=>x.lang.startsWith('ja'))||v[0];r();}
+      else this.synth.onvoiceschanged=()=>{this.jaVoice=this.synth.getVoices().find(x=>x.lang.startsWith('ja'))||null;r();};
+    });
+    this.ready=true;
+  }
+  speak(text,rate=1.0,interrupt=true){
+    if(!this.ready)return Promise.resolve();
+    if(interrupt)this.synth.cancel();
+    return new Promise(r=>{
+      const u=new SpeechSynthesisUtterance(text);
+      if(this.jaVoice)u.voice=this.jaVoice;
+      u.lang='ja-JP';u.rate=rate;u.pitch=1.0;u.volume=1.0;u.onend=r;u.onerror=r;this.synth.speak(u);
+    });
+  }
+  _osc(type,freq,t,dur,vol=0.4){
+    if(!this.ctx)return;
+    const o=this.ctx.createOscillator(),g=this.ctx.createGain();
+    o.type=type;o.frequency.value=freq;
+    const now=this.ctx.currentTime+t;
+    g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(vol,now+0.006);
+    g.gain.exponentialRampToValueAtTime(0.001,now+Math.max(dur,0.01));
+    o.connect(g);g.connect(this.master);o.start(now);o.stop(now+dur+0.02);
+  }
+  _sweep(f0,f1,t,dur,vol=0.26){
+    if(!this.ctx)return;
+    const o=this.ctx.createOscillator(),g=this.ctx.createGain();
+    const now=this.ctx.currentTime+t;o.type='sawtooth';
+    o.frequency.setValueAtTime(f0,now);o.frequency.linearRampToValueAtTime(f1,now+dur);
+    g.gain.setValueAtTime(vol,now);g.gain.exponentialRampToValueAtTime(0.001,now+dur+0.05);
+    o.connect(g);g.connect(this.master);o.start(now);o.stop(now+dur+0.1);
+  }
+  _noise(t,dur,vol=0.22){
+    if(!this.ctx)return;
+    const rate=this.ctx.sampleRate,buf=this.ctx.createBuffer(1,Math.floor(rate*dur),rate),d=buf.getChannelData(0);
+    for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);
+    const src=this.ctx.createBufferSource(),g=this.ctx.createGain();
+    src.buffer=buf;g.gain.value=vol;src.connect(g);g.connect(this.master);src.start(this.ctx.currentTime+t);
+  }
+  playLeft(t=0)        {this._osc('sine',220,t,.11,.60);this._osc('sine',440,t,.07,.09);}
+  playRight(t=0)       {this._osc('triangle',660,t,.09,.50);this._osc('sine',1320,t,.05,.07);}
+  playSlide(t=0,d=.5)  {this._sweep(110,1050,t,d,.24);this._sweep(200,620,t,d*.7,.10);}
+  playBeat(t=0,s=false){s?(this._osc('sine',220,t,.04,.26),this._osc('sine',440,t,.02,.06)):this._osc('sine',110,t,.025,.09);}
+  playCue(type,t=0){
+    if(type===NOTE.L)this._osc('sine',165,t,.09,.17);
+    else if(type===NOTE.R)this._osc('triangle',495,t,.08,.15);
+    else this._sweep(90,320,t,.20,.15);
+  }
+  playPerfect() {[523,659,784,1047].forEach((f,i)=>this._osc('sine',f,i*.055,.32,.17));}
+  playGood()    {[392,523].forEach((f,i)=>this._osc('sine',f,i*.055,.26,.14));}
+  playOk()      {this._osc('triangle',330,0,.22,.12);}
+  playMiss()    {this._noise(0,.14,.24);this._osc('sawtooth',110,0,.11,.16);}
+  playCountdown(n){n>0?this._osc('sine',440,0,.13,.42):(this._osc('sine',880,0,.09,.52),this._osc('sine',1320,0,.05,.20));}
+  playSelect()  {this._osc('sine',440,0,.07,.24);}
+  playMove()    {this._osc('sine',330,0,.045,.15);}
+  playFanfare(rank){
+    const m={S:[523,659,784,1047,1319],A:[440,554,659,880],B:[330,415,523],C:[262,330,392],D:[196,247]};
+    (m[rank]||m.C).forEach((f,i)=>this._osc('sine',f,i*.13,.42,.15));
+  }
+  playMilestone(){[440,554,659,880].forEach((f,i)=>this._osc('sine',f,i*.06,.28,.14));}
+  playNewRecord(){[523,659,784,880,1047].forEach((f,i)=>this._osc('sine',f,i*.07,.4,.18));}
+}
+
+// ══════════════════════════════════════════════════════════════
+// ⑤ RhythmScheduler
+// ══════════════════════════════════════════════════════════════
+class RhythmScheduler{
+  constructor(ae){this.ae=ae;this.timers=[];}
+  clear(){this.timers.forEach(clearTimeout);this.timers=[];}
+  schedule(notes,bpm){
+    const ae=this.ae,beatSec=60/bpm;
+    const lastSec=notes[notes.length-1].time/1000;
+    const totalBeats=Math.ceil((lastSec+2)/beatSec)+6;
+    for(let i=0;i<totalBeats;i++)ae.playBeat(i*beatSec,i%4===0);
+    notes.forEach(note=>{
+      const ns=note.time/1000,cs=ns-beatSec;
+      if(cs>0.06)ae.playCue(note.type,cs);
+    });
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// ⑥ BackgroundCanvas（パーティクル＆ビートグロー）
+// ══════════════════════════════════════════════════════════════
+class BackgroundCanvas{
+  constructor(){
+    this.cvs=document.getElementById('bg-canvas');
+    this.ctx=this.cvs.getContext('2d');
+    this.particles=[];
+    this.beatIntensity=0;
+    this.color='#22c55e';
+    this.raf=null;
+    this.active=false;
+    this._resize();
+    window.addEventListener('resize',()=>this._resize());
+  }
+  _resize(){
+    this.cvs.width=window.innerWidth;
+    this.cvs.height=window.innerHeight;
+  }
+  setColor(c){this.color=c;}
+  beat(strong){
+    this.beatIntensity=Math.min(1,this.beatIntensity+(strong?.80:.32));
+    if(strong)this._spawnBeatRing();
+  }
+  _spawnBeatRing(){
+    const cx=this.cvs.width/2,cy=this.cvs.height/2;
+    for(let i=0;i<6;i++){
+      const a=(Math.PI*2/6)*i+Math.random()*.5;
+      const sp=1.5+Math.random()*2;
+      this.particles.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-0.5,life:1,r:2+Math.random()*2,color:this.color,type:'ring'});
+    }
+  }
+  spawnHit(color,judgeId){
+    const cx=this.cvs.width/2,cy=this.cvs.height/2-40;
+    const counts={perfect:22,good:14,ok:8,miss:6};
+    const count=counts[judgeId]||8;
+    for(let i=0;i<count;i++){
+      const a=Math.random()*Math.PI*2;
+      const sp=(2+Math.random()*4)*(judgeId==='perfect'?1.3:1);
+      this.particles.push({x:cx+Math.random()*20-10,y:cy+Math.random()*20-10,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-1.5,life:1,r:2.5+Math.random()*3.5,color,type:'hit'});
+    }
+    // Extra sparkle ring for PERFECT
+    if(judgeId==='perfect'){
+      for(let i=0;i<12;i++){
+        const a=(Math.PI*2/12)*i;const sp=6+Math.random()*3;
+        this.particles.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:.7,r:1.5,color:'#fff',type:'sparkle'});
+      }
+    }
+  }
+  _update(){
+    this.beatIntensity*=0.86;
+    this.particles=this.particles.filter(p=>{
+      p.x+=p.vx;p.y+=p.vy;p.vy+=0.1;p.vx*=0.98;p.life-=p.type==='sparkle'?.05:.022;
+      return p.life>0;
+    });
+  }
+  _render(){
+    const ctx=this.ctx,w=this.cvs.width,h=this.cvs.height,cx=w/2,cy=h/2;
+    ctx.clearRect(0,0,w,h);
+    if(this.beatIntensity>0.01){
+      const r=Math.max(w,h)*.62;
+      const grad=ctx.createRadialGradient(cx,cy,0,cx,cy,r);
+      grad.addColorStop(0,this.color+Math.floor(this.beatIntensity*50).toString(16).padStart(2,'0'));
+      grad.addColorStop(.4,this.color+Math.floor(this.beatIntensity*18).toString(16).padStart(2,'0'));
+      grad.addColorStop(1,'transparent');
+      ctx.fillStyle=grad;ctx.fillRect(0,0,w,h);
+    }
+    this.particles.forEach(p=>{
+      ctx.save();ctx.globalAlpha=Math.max(0,p.life*.92);
+      ctx.fillStyle=p.color;
+      if(p.type==='sparkle'){ctx.shadowColor=p.color;ctx.shadowBlur=10;}
+      ctx.beginPath();ctx.arc(p.x,p.y,Math.max(0.1,p.r*p.life),0,Math.PI*2);ctx.fill();
+      ctx.restore();
+    });
+  }
+  start(){
+    if(this.raf)return;
+    this.active=true;
+    const loop=()=>{if(!this.active)return;this._update();this._render();this.raf=requestAnimationFrame(loop);};
+    this.raf=requestAnimationFrame(loop);
+  }
+  stop(){
+    this.active=false;if(this.raf){cancelAnimationFrame(this.raf);this.raf=null;}
+    this.ctx.clearRect(0,0,this.cvs.width,this.cvs.height);
+    this.particles=[];this.beatIntensity=0;
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// ⑦ HighScore（localStorage）
+// ══════════════════════════════════════════════════════════════
+const HS={
+  _k:(s,d)=>`rg_hs_${s}_${d}`,
+  get(s,d){try{return JSON.parse(localStorage.getItem(HS._k(s,d)));}catch{return null;}},
+  save(s,d,score,rank){
+    const prev=HS.get(s,d);
+    if(!prev||score>prev.score){
+      try{localStorage.setItem(HS._k(s,d),JSON.stringify({score,rank,date:new Date().toLocaleDateString('ja-JP')}));}catch{}
+      return true;
+    }
+    return false;
+  }
+};
+
+// ══════════════════════════════════════════════════════════════
+// ⑧ GameState
+// ══════════════════════════════════════════════════════════════
+class GameState{
+  constructor(){
+    this.stage=null;this.diff=null;this.notes=[];this.bpm=80;
+    this.nextIdx=0;this.startMs=null;
+    this.score=0;this.combo=0;this.maxCombo=0;
+    this.counts={perfect:0,good:0,ok:0,miss:0};
+    this.perfectStreak=0;this._done=false;this._h={};
+  }
+  on(ev,fn){this._h[ev]=fn;}
+  emit(ev,d){this._h[ev]?.(d);}
+  setup(stage,diff,overrideNotes,overrideBpm){
+    this.stage=stage;this.diff=diff;
+    this.notes=(overrideNotes||stage.notes[diff.id]).map(n=>({...n}));
+    this.bpm=overrideBpm||stage.bpm;
+    this.nextIdx=0;this.startMs=null;
+    this.score=0;this.combo=0;this.maxCombo=0;
+    this.counts={perfect:0,good:0,ok:0,miss:0};
+    this.perfectStreak=0;this._done=false;
+  }
+  begin(){this.startMs=performance.now();}
+  elapsed(){return this.startMs?performance.now()-this.startMs:0;}
+  _tryEnd(){
+    if(this.nextIdx>=this.notes.length&&!this._done){
+      this._done=true;setTimeout(()=>this.emit('end'),900);
+    }
+  }
+  checkMisses(){
+    const now=this.elapsed(),scale=this.diff?.scale??1;
+    while(this.nextIdx<this.notes.length){
+      const note=this.notes[this.nextIdx];
+      if(now-note.time>JUDGES[2].ms*scale){
+        this.nextIdx++;this.counts.miss++;this.combo=0;this.perfectStreak=0;
+        this.emit('judge',{judge:JUDGES[3],note});
+      }else break;
+    }
+    this._tryEnd();
+  }
+  hit(type){
+    if(this.nextIdx>=this.notes.length)return null;
+    const now=this.elapsed(),scale=this.diff?.scale??1;
+    const note=this.notes[this.nextIdx];
+    if(note.type!==type){
+      this.nextIdx++;this.counts.miss++;this.combo=0;this.perfectStreak=0;
+      this.emit('judge',{judge:JUDGES[3],note});this._tryEnd();return JUDGES[3];
+    }
+    const diff=Math.abs(now-note.time);
+    let judge=JUDGES[3];
+    for(const j of JUDGES)if(diff<j.ms*scale){judge=j;break;}
+    this.nextIdx++;this.counts[judge.id]++;
+    if(judge.id==='miss'){this.combo=0;this.perfectStreak=0;}
+    else{
+      this.combo++;this.maxCombo=Math.max(this.maxCombo,this.combo);
+      this.score+=judge.pts*(1+this.combo*.05)*(this.diff?.bonus??1);
+      if(judge.id==='perfect')this.perfectStreak++;else this.perfectStreak=0;
+    }
+    this.emit('judge',{judge,note});this._tryEnd();return judge;
+  }
+  getResult(){
+    const total=Object.values(this.counts).reduce((a,b)=>a+b,0);
+    if(!total)return null;
+    const w=this.counts.perfect*100+this.counts.good*70+this.counts.ok*40;
+    const accuracy=(w/(total*100))*100;
+    const rank=RANKS.find(r=>accuracy>=r.min)?.id??'D';
+    return{score:Math.floor(this.score),maxCombo:this.maxCombo,counts:{...this.counts},accuracy,rank,total};
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// ⑨ TutorialManager
+// ══════════════════════════════════════════════════════════════
+const TUT_STEPS=[
+  {id:0,icon:'🎵',color:'#9090ff',title:'ようこそ',     text:'音声リズムゲームへようこそ！\nこのゲームは音声だけで楽しめます。\n操作方法を一緒に覚えましょう。'},
+  {id:1,icon:'🖱️',color:'#9090ff',title:'操作について', text:'操作はマウスだけです。\n左クリック・右クリック・ドラッグの\n3種類を使います。\nキーボードのZ・X・Cでも操作できます。'},
+  {id:2,icon:'👈',color:'#22c55e',title:'左クリック',   text:'マウスの左ボタンをクリックすると\n低い音が鳴ります。\n今から音を鳴らします。',demo:NOTE.L},
+  {id:3,icon:'👈',color:'#22c55e',title:'左クリック練習',text:'左クリックを2回練習してください。',action:NOTE.L,practice:true,need:2,hint:'マウスの左ボタンをクリック（またはZキー）'},
+  {id:4,icon:'👉',color:'#60a5fa',title:'右クリック',   text:'マウスの右ボタンをクリックすると\n高い音が鳴ります。\n今から音を鳴らします。',demo:NOTE.R},
+  {id:5,icon:'👉',color:'#60a5fa',title:'右クリック練習',text:'右クリックを2回練習してください。',action:NOTE.R,practice:true,need:2,hint:'マウスの右ボタンをクリック（またはXキー）'},
+  {id:6,icon:'↔️',color:'#c084fc',title:'スライド',    text:'マウスを押したまま横に動かすと\nスライド音が鳴ります。\n今から音を鳴らします。',demo:NOTE.S},
+  {id:7,icon:'↔️',color:'#c084fc',title:'スライド練習', text:'スライドを2回練習してください。',action:NOTE.S,practice:true,need:2,hint:'マウスをドラッグ（またはCキー）'},
+  {id:8,icon:'🎯',color:'#f59e0b',title:'タイミング',   text:'音が鳴る1拍前に予告音が鳴ります。\n予告音を聞いてからタイミングを計り\n操作してください。'},
+  {id:9,icon:'🎮',color:'#4ade80',title:'ミニ練習',     text:'実際に練習してみましょう！\n左クリックでスタートします。',miniGame:true},
+  {id:10,icon:'🎉',color:'#fbbf24',title:'完了！',      text:'チュートリアル完了！\nよくできました！\nゲームを始めましょう！',complete:true},
+];
+class TutorialManager{
+  constructor(ae,sched){
+    this.ae=ae;this.sched=sched;
+    this.step=0;this.practicing=false;this.practiceCount=0;
+    this.miniActive=false;this.waitForStart=false;
+    this.miniNotes=null;this.miniIdx=0;this.miniStartMs=null;this.miniHits=0;
+    this.onComplete=null;this._miniTimer=null;
+  }
+  start(cb){this.onComplete=cb;this.step=0;this.practicing=false;this.miniActive=false;this.waitForStart=false;this._run();}
+  async _run(){
+    const s=TUT_STEPS[this.step];
+    _tutRender(s,this.step,TUT_STEPS.length);
+    await this.ae.speak(s.text.replace(/\n/g,'、'),1.0,true);
+    if(s.demo){
+      await sleep(180);
+      s.demo===NOTE.L?this.ae.playLeft():s.demo===NOTE.R?this.ae.playRight():this.ae.playSlide(0,.6);
+      await sleep(750);
+    }
+    if(s.practice){
+      this.practicing=true;this.practiceCount=0;_tutPrac(0,s.need);_tutHint(s.hint);
+      await this.ae.speak(s.hint+'してください。',1.0,false);
+    }else if(s.miniGame){
+      this.waitForStart=true;_tutHint('左クリックでスタート！');
+      await this.ae.speak('準備ができたら左クリックしてください。',1.0,false);
+    }else if(s.complete){
+      this.ae.playPerfect();await sleep(500);this.onComplete?.();
+    }
+  }
+  async handleInput(type){
+    if(this.miniActive){this._miniHit(type);return;}
+    if(this.waitForStart&&type===NOTE.L){this.waitForStart=false;this._startMini();return;}
+    if(!this.practicing)return;
+    const s=TUT_STEPS[this.step];
+    if(s.action===type){
+      s.action===NOTE.L?this.ae.playLeft():s.action===NOTE.R?this.ae.playRight():this.ae.playSlide(0,.4);
+      this.practiceCount++;_tutPrac(this.practiceCount,s.need);
+      if(this.practiceCount>=s.need){
+        this.practicing=false;_tutHintHide();
+        await this.ae.speak('正解！よくできました！',1.2,true);await sleep(300);this._next();
+      }
+    }else{
+      this.ae.playMiss();
+      const lbl=s.action===NOTE.L?'左クリック':s.action===NOTE.R?'右クリック':'ドラッグ';
+      await this.ae.speak('もう一度。'+lbl+'してください。',1.0,true);
+    }
+  }
+  _startMini(){
+    this.miniActive=true;this.miniIdx=0;this.miniHits=0;
+    const bpm=80,bms=60000/bpm,off=4*bms;
+    this.miniNotes=[
+      {id:'m0',time:off,         type:NOTE.L,dur:0},
+      {id:'m1',time:off+2*bms,   type:NOTE.R,dur:0},
+      {id:'m2',time:off+4*bms,   type:NOTE.L,dur:0},
+      {id:'m3',time:off+6*bms,   type:NOTE.S,dur:bms*.5},
+      {id:'m4',time:off+8*bms,   type:NOTE.R,dur:0},
+      {id:'m5',time:off+10*bms,  type:NOTE.L,dur:0},
+    ];
+    _tutHint('リズムに合わせて操作してください！');
+    this.ae.speak('スタート！',1.3,true);
+    this.sched.schedule(this.miniNotes,bpm);
+    this.miniStartMs=performance.now();
+    this._miniTimer=setTimeout(()=>{if(this.miniActive)this._endMini();},this.miniNotes[this.miniNotes.length-1].time+2000);
+  }
+  _miniHit(type){
+    if(this.miniIdx>=this.miniNotes.length)return;
+    const now=performance.now()-this.miniStartMs,note=this.miniNotes[this.miniIdx];
+    const diff=Math.abs(now-note.time);let judge=JUDGES[3];
+    for(const j of JUDGES)if(diff<j.ms){judge=j;break;}
+    if(note.type!==type)judge=JUDGES[3];
+    this.miniIdx++;
+    if(judge.id==='miss')this.ae.playMiss();
+    else{this.miniHits++;judge.id==='perfect'?this.ae.playPerfect():judge.id==='good'?this.ae.playGood():this.ae.playOk();}
+    if(this.miniIdx>=this.miniNotes.length)setTimeout(()=>this._endMini(),400);
+  }
+  async _endMini(){
+    if(!this.miniActive)return;
+    clearTimeout(this._miniTimer);this.miniActive=false;this.sched.clear();
+    const h=this.miniHits,t=this.miniNotes.length;
+    const msg=h===t?'完璧！！':h>=4?'よくできました！':h>=2?'もう少し！':'練習あるのみ！';
+    await this.ae.speak(`${msg} ${t}個中${h}個成功しました！`,1.0,true);await sleep(400);this._next();
+  }
+  _next(){this.step++;if(this.step>=TUT_STEPS.length){this.onComplete?.();return;}this._run();}
+  skip(){this._stop();this.onComplete?.();}
+  abort(){this._stop();}
+  _stop(){
+    this.practicing=false;this.miniActive=false;this.waitForStart=false;
+    clearTimeout(this._miniTimer);this.sched.clear();
+  }
+}
+function _tutRender(s,cur,total){
+  document.getElementById('tut-dots').innerHTML=Array.from({length:total},(_,i)=>`<div class="tut-dot${i===cur?' on':''}"></div>`).join('');
+  document.getElementById('tut-sub').textContent=`(${cur+1}/${total}) ${s.title}`;
+  const ic=document.getElementById('tut-icon');ic.textContent=s.icon;ic.style.color=s.color||'#9090ff';
+  document.getElementById('tut-txt').textContent=s.text;
+  document.getElementById('prac-bar').style.display='none';
+  document.getElementById('tut-hint').style.display='none';
+}
+function _tutPrac(done,need){const el=document.getElementById('prac-bar');el.style.display='flex';el.innerHTML=Array.from({length:need},(_,i)=>`<div class="prac-dot${i<done?' done':''}"></div>`).join('');}
+function _tutHint(t){const el=document.getElementById('tut-hint');el.textContent=t;el.style.display='block';}
+function _tutHintHide(){document.getElementById('tut-hint').style.display='none';}
+
+// ══════════════════════════════════════════════════════════════
+// ⑩ アプリ状態
+// ══════════════════════════════════════════════════════════════
+const AE=new AudioEngine(),GS=new GameState(),SCHED=new RhythmScheduler(AE),TUT=new TutorialManager(AE,SCHED),BG=new BackgroundCanvas();
+let curScreen='init',selStage=null,selDiff=null,selOverrideNotes=null,selOverrideBpm=null;
+let gameRunning=false,rafId=null,beatTimer=null,pulseTimers=[];
+let perfectStreak=0;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+function goTo(id){document.getElementById('s-'+curScreen)?.classList.remove('active');curScreen=id;document.getElementById('s-'+id)?.classList.add('active');}
+
+// ── ステージ一覧描画 ────────────────────────────────────────
+function renderStages(){
+  pulseTimers.forEach(clearInterval);pulseTimers=[];
+  const list=document.getElementById('stage-list');
+  list.innerHTML=STAGES.map(s=>{
+    const hs=HS.get(s.id,'normal');
+    const badge=hs?`<span class="hs-chip">${DIFFS.find(d=>d.id==='normal')?.label} ${hs.rank}/${hs.score.toLocaleString()}</span>`:'';
+    return `<button class="stg-row" onclick="pickStage(${s.id})" style="border-color:${s.accent}2a">
+      <div class="stg-badge" id="sb${s.id}" style="background:${s.accent}99">${s.id}</div>
+      <div style="flex:1;min-width:0;text-align:left">
+        <div style="font-weight:600;font-size:14px;color:#d0d0e8">${s.name}${badge}</div>
+        <div style="font-size:11px;color:#303048;margin-top:2px">${s.desc}</div>
+      </div>
+      <div style="text-align:right;flex-shrink:0">
+        <div style="font-size:12px;font-weight:600;color:${s.accent}">♩${s.bpm}</div>
+        <div style="font-size:10px;color:#242438;margin-top:2px">E N H</div>
+      </div>
+    </button>`;
+  }).join('');
+  STAGES.forEach(s=>{
+    const iv=setInterval(()=>{
+      const el=document.getElementById('sb'+s.id);if(!el)return;
+      el.style.transform='scale(1.25)';el.style.opacity='0.92';el.style.boxShadow=`0 0 14px ${s.accent}88`;
+      setTimeout(()=>{el.style.transform='scale(1)';el.style.opacity='0.62';el.style.boxShadow='none';},68);
+    },60000/s.bpm);
+    pulseTimers.push(iv);
+  });
+}
+function pickStage(id){
+  pulseTimers.forEach(clearInterval);pulseTimers=[];
+  selStage=STAGES.find(s=>s.id===id);
+  AE.playSelect();AE.speak(selStage.voice);
+  renderDiffs();goTo('diff');
+}
+
+// ── 難易度描画 ──────────────────────────────────────────────
+function renderDiffs(){
+  if(!selStage)return;
+  document.getElementById('diff-nm').textContent=selStage.name;
+  document.getElementById('diff-desc').textContent=selStage.desc;
+  // 通常難易度3つ
+  const mainDiffs=DIFFS.filter(d=>!d.practice);
+  document.getElementById('diff-grid').innerHTML=mainDiffs.map(d=>{
+    const hs=HS.get(selStage.id,d.id);
+    const hsStr=hs?`<div style="font-size:10px;color:${d.color}88;margin-top:2px">${hs.rank} ${hs.score.toLocaleString()}</div>`:`<div style="font-size:10px;color:#262638;margin-top:2px">未プレイ</div>`;
+    return `<button class="dc" onclick="pickDiff('${d.id}')" style="border-color:${d.color}2a">
+      <div style="font-size:13px;color:${d.color};font-weight:700;letter-spacing:.05em">${d.stars}</div>
+      <div style="font-size:14px;font-weight:600;color:#c8c8e0;margin:7px 0 4px">${d.label}</div>
+      <div style="font-size:10px;color:#303046">${selStage.notes[d.id].length}音符</div>
+      ${hsStr}
+    </button>`;
+  }).join('');
+  // 練習モード
+  const prac=DIFFS.find(d=>d.practice);
+  document.getElementById('diff-grid2').innerHTML=`<button class="dc" onclick="pickDiff('practice')" style="border-color:${prac.color}2a;grid-column:1/-1">
+    <div style="font-size:11px;color:${prac.color};font-weight:700;letter-spacing:.05em">🐢 75%スピード</div>
+    <div style="font-size:14px;font-weight:600;color:#c8c8e0;margin:6px 0 3px">${prac.label}</div>
+    <div style="font-size:10px;color:#303046">${selStage.notes.easy.length}音符（かんたん準拠）</div>
+  </button>`;
+}
+function pickDiff(id){
+  selDiff=DIFFS.find(d=>d.id===id);
+  if(selDiff.practice){
+    selOverrideNotes=scaleNotes(selStage.notes.easy,1/0.75);
+    selOverrideBpm=Math.round(selStage.bpm*0.75);
+  }else{
+    selOverrideNotes=null;selOverrideBpm=null;
+  }
+  AE.playSelect();AE.speak(selDiff.label+'で始めます。');
+  beginCountdown();
+}
+
+// ── カウントダウン ──────────────────────────────────────────
+async function beginCountdown(){
+  GS.setup(selStage,selDiff,selOverrideNotes,selOverrideBpm);
+  BG.setColor(selStage.accent);BG.start();
+  document.getElementById('cd-name').textContent=selStage.name;
+  document.getElementById('cd-diff').textContent=selDiff.label+(selDiff.practice?` (♩${selOverrideBpm})`:'');
+  goTo('countdown');
+  for(let i=3;i>0;i--){
+    document.getElementById('cd-num').textContent=i;
+    AE.playCountdown(i);BG.beat(true);
+    await AE.speak(String(i),1.3,false);await sleep(240);
+  }
+  document.getElementById('cd-num').textContent='GO!';
+  AE.playCountdown(0);BG.beat(true);
+  await AE.speak('スタート！',1.4,false);await sleep(140);
+  beginPlaying();
+}
+
+// ── ゲームプレイ ────────────────────────────────────────────
+function beginPlaying(){
+  perfectStreak=0;
+  document.getElementById('p-info').textContent=selStage.name+' / '+selDiff.label;
+  document.getElementById('p-combo').textContent='0';
+  document.getElementById('p-combo').style.color='#fff';
+  document.getElementById('p-score').textContent='0';
+  document.getElementById('p-prog').style.width='0%';
+  document.getElementById('p-prog').style.background=selStage.accent;
+  document.getElementById('p-judge').textContent='';
+  document.getElementById('nt-lbl').textContent='READY';
+  document.getElementById('nt-val').textContent='—';
+  document.getElementById('nt-val').className='nt-val';
+  document.getElementById('streak-ind').textContent='';
+  document.getElementById('streak-ind').className='streak-ind';
+  document.getElementById('note-queue').innerHTML='';
+  goTo('playing');
+  gameRunning=true;
+  GS.begin();
+  const bpm=GS.bpm;
+  SCHED.schedule(GS.notes,bpm);
+  const bms=60000/bpm;
+  beatTimer=setInterval(()=>{
+    const r=document.getElementById('beat-ring');r.classList.add('on-beat');
+    BG.beat(true);
+    setTimeout(()=>r.classList.remove('on-beat'),72);
+  },bms);
+  GS.on('judge',({judge,note})=>{if(gameRunning)onJudge(judge,note);});
+  GS.on('end',()=>{if(gameRunning){gameRunning=false;_stopLoop();SCHED.clear();clearInterval(beatTimer);showResult();}});
+  _startLoop();
+}
+function _startLoop(){_stopLoop();const loop=()=>{if(!gameRunning)return;GS.checkMisses();_updateHUD();rafId=requestAnimationFrame(loop);};rafId=requestAnimationFrame(loop);}
+function _stopLoop(){if(rafId){cancelAnimationFrame(rafId);rafId=null;}}
+
+function _updateHUD(){
+  const notes=GS.notes,idx=GS.nextIdx,total=notes.length;
+  document.getElementById('p-prog').style.width=(Math.min(idx/total,1)*100)+'%';
+  if(idx<total){
+    const next=notes[idx];
+    const label=next.type===NOTE.L?'LEFT':next.type===NOTE.R?'RIGHT':'SLIDE';
+    const cls=next.type===NOTE.L?'l':next.type===NOTE.R?'r':'s';
+    const nt=document.getElementById('nt-val');
+    if(nt.textContent!==label){nt.textContent=label;nt.className='nt-val '+cls;}
+    document.getElementById('nt-lbl').textContent='NEXT';
+  }else{
+    document.getElementById('nt-lbl').textContent='DONE';
+    const nt=document.getElementById('nt-val');nt.textContent='✓';nt.className='nt-val';
+  }
+  // ノートキュー（次の4つ）
+  _updateNoteQueue(notes,idx);
+}
+
+function _updateNoteQueue(notes,idx){
+  const el=document.getElementById('note-queue');
+  const items=notes.slice(idx,idx+4);
+  if(items.length===0){el.innerHTML='';return;}
+  el.innerHTML=items.map((note,i)=>{
+    const sym=note.type===NOTE.L?'←':note.type===NOTE.R?'→':'↔';
+    const color=note.type===NOTE.L?'#22c55e':note.type===NOTE.R?'#60a5fa':'#c084fc';
+    const op=1-i*0.2,sz=26-i*4,glow=i===0?`text-shadow:0 0 14px ${color}88;`:'';
+    return `<div class="nq-item" style="opacity:${op}">
+      <div class="nq-sym" style="font-size:${sz}px;color:${color};${glow}">${sym}</div>
+      <div class="nq-dot" style="color:${color}"></div>
+    </div>${i<items.length-1?`<div style="color:#161628;font-size:12px;line-height:1">·</div>`:''}`;
+  }).join('');
+}
+
+function onJudge(judge,note){
+  const combo=GS.combo;
+  document.getElementById('p-combo').textContent=combo;
+  // コンボカラー
+  const cc=combo>=50?'#fbbf24':combo>=30?'#f97316':combo>=20?'#facc15':combo>=10?'#a3e635':'#fff';
+  document.getElementById('p-combo').style.color=cc;
+  document.getElementById('p-score').textContent=Math.floor(GS.score).toLocaleString();
+  // 判定テキスト
+  const jEl=document.getElementById('p-judge');
+  jEl.textContent=judge.label;jEl.style.color=judge.color;
+  jEl.className='judge';void jEl.offsetWidth;jEl.classList.add('pop');
+  // リング色
+  const ring=document.getElementById('beat-ring');
+  const cls=judge.id==='miss'?'h-miss':note.type===NOTE.L?'h-l':note.type===NOTE.R?'h-r':'h-s';
+  ring.classList.add(cls);setTimeout(()=>ring.classList.remove(cls),160);
+  // パーティクル
+  BG.spawnHit(judge.color,judge.id);
+  // 判定音
+  if(judge.id==='perfect')AE.playPerfect();else if(judge.id==='good')AE.playGood();else if(judge.id==='ok')AE.playOk();else AE.playMiss();
+  // パーフェクトストリーク表示
+  const ps=GS.perfectStreak;
+  const sEl=document.getElementById('streak-ind');
+  if(ps>=3){
+    const fire='🔥'.repeat(Math.min(ps-2,5));
+    sEl.textContent=`${fire} ${ps} PERFECT STREAK!`;
+    sEl.className='streak-ind streak-on';
+  }else{sEl.textContent='';sEl.className='streak-ind';}
+  // コンボマイルストーン
+  if(COMBO_MILESTONES[combo]){AE.playMilestone();setTimeout(()=>AE.speak(COMBO_MILESTONES[combo],1.2,false),200);}
+}
+
+// ── リザルト ────────────────────────────────────────────────
+async function showResult(){
+  BG.stop();
+  const res=GS.getResult();if(!res)return;
+  const isPractice=selDiff.practice;
+  const rc=RANKS.find(r=>r.id===res.rank)?.color??'#fff';
+  document.getElementById('r-rank').textContent=res.rank;
+  document.getElementById('r-rank').style.color=rc;
+  document.getElementById('r-stg-nm').textContent=selStage.name+' / '+selDiff.label;
+  document.getElementById('r-score').textContent=res.score.toLocaleString();
+  document.getElementById('r-acc').textContent=res.accuracy.toFixed(1)+'%';
+  document.getElementById('r-maxc').textContent=res.maxCombo+'x';
+  document.getElementById('r-perf').textContent=res.counts.perfect;
+  document.getElementById('r-good').textContent=res.counts.good;
+  document.getElementById('r-ok').textContent=res.counts.ok;
+  document.getElementById('r-miss').textContent=res.counts.miss;
+  // ハイスコア
+  const nrWrap=document.getElementById('new-rec-wrap');nrWrap.innerHTML='';
+  const prevRow=document.getElementById('r-prev-row');prevRow.style.display='none';
+  if(!isPractice){
+    const prev=HS.get(selStage.id,selDiff.id);
+    if(prev){{prevRow.style.display='flex';document.getElementById('r-prev').textContent=`${prev.rank} / ${prev.score.toLocaleString()}点`;}}
+    const isNew=HS.save(selStage.id,selDiff.id,res.score,res.rank);
+    if(isNew){nrWrap.innerHTML=`<div class="new-rec">🏆 新記録！</div>`;}
+  }
+  goTo('result');
+  AE.playFanfare(res.rank);
+  if(!isPractice&&HS.get(selStage.id,selDiff.id)?.score===res.score)AE.playNewRecord();
+  await sleep(650);
+  const recMsg=document.querySelector('.new-rec')?'新記録です！':'';
+  const msg=`${recMsg}ランク${res.rank}！スコア${res.score.toLocaleString()}点。精度${res.accuracy.toFixed(0)}パーセント。パーフェクト${res.counts.perfect}回、グッド${res.counts.good}回、ミス${res.counts.miss}回でした。`;
+  await AE.speak(msg,.95,true);
+}
+
+// ══════════════════════════════════════════════════════════════
+// ⑪ 入力ハンドラ（マウス＋タッチ＋キーボード）
+// ══════════════════════════════════════════════════════════════
+let _mp=null,_sf=false;
+document.addEventListener('mousedown',e=>{if(e.button!==0)return;_mp={x:e.clientX,y:e.clientY};_sf=false;});
+document.addEventListener('mousemove',e=>{if(!_mp||_sf)return;const dx=e.clientX-_mp.x,dy=e.clientY-_mp.y;if(Math.sqrt(dx*dx+dy*dy)>42){_sf=true;_input(NOTE.S);}});
+document.addEventListener('mouseup',e=>{if(e.button===0&&_mp&&!_sf)_input(NOTE.L);_mp=null;_sf=false;});
+document.addEventListener('contextmenu',e=>{e.preventDefault();_input(NOTE.R);});
+// タッチ
+let _tp=null,_tsf=false;
+document.addEventListener('touchstart',e=>{if(e.touches.length>1){e.preventDefault();_input(NOTE.R);return;}_tp={x:e.touches[0].clientX,y:e.touches[0].clientY};_tsf=false;},{passive:false});
+document.addEventListener('touchmove',e=>{if(!_tp||_tsf)return;const dx=e.touches[0].clientX-_tp.x,dy=e.touches[0].clientY-_tp.y;if(Math.sqrt(dx*dx+dy*dy)>42){_tsf=true;_input(NOTE.S);}},{passive:true});
+document.addEventListener('touchend',e=>{if(_tp&&!_tsf)_input(NOTE.L);_tp=null;_tsf=false;});
+// キーボード
+document.addEventListener('keydown',e=>{
+  if(e.repeat)return;
+  if(e.key==='z'||e.key==='Z')_input(NOTE.L);
+  else if(e.key==='x'||e.key==='X')_input(NOTE.R);
+  else if(e.key==='c'||e.key==='C')_input(NOTE.S);
+});
+function _input(type){
+  if(curScreen==='playing'&&gameRunning)GS.hit(type);
+  else if(curScreen==='tutorial')TUT.handleInput(type);
+}
+
+// ══════════════════════════════════════════════════════════════
+// ⑫ ボタン & 初期化
+// ══════════════════════════════════════════════════════════════
+document.getElementById('btn-start').onclick=async()=>{
+  await AE.init();
+  document.getElementById('vchip').textContent='音声オン';
+  goTo('menu');
+  AE.speak('音声リズムゲームへようこそ！ゲームを始めるか、チュートリアルを選んでください。');
+};
+document.getElementById('btn-play').onclick=()=>{
+  AE.playSelect();renderStages();goTo('stage');
+  AE.speak('ステージを選択してください。1から5まであります。');
+};
+document.getElementById('btn-tut').onclick=()=>{
+  AE.playSelect();goTo('tutorial');
+  TUT.start(()=>{renderStages();goTo('stage');AE.speak('チュートリアル完了！ステージを選んでゲームを始めましょう。');});
+};
+document.getElementById('btn-tut-skip').onclick=()=>{AE.playMove();TUT.skip();};
+document.getElementById('btn-tut-menu').onclick=()=>{AE.playMove();TUT.abort();goTo('menu');AE.speak('メニューに戻りました。');};
+document.getElementById('btn-stage-back').onclick=()=>{AE.playMove();pulseTimers.forEach(clearInterval);pulseTimers=[];goTo('menu');};
+document.getElementById('btn-diff-back').onclick=()=>{AE.playMove();renderStages();goTo('stage');};
+document.getElementById('btn-retry').onclick=()=>{AE.playSelect();BG.start();beginCountdown();};
+document.getElementById('btn-res-menu').onclick=()=>{AE.playMove();BG.stop();goTo('menu');AE.speak('メニューに戻りました。');};
+</script>
+</body>
+</html>
